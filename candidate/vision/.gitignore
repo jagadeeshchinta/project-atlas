@@ -1,0 +1,13 @@
+# Secrets & bytecode
+.env
+__pycache__/
+*.pyc
+
+# Ignore generated/large input videos while keeping the small sample outputs
+out/sample_input.mp4
+*.avi
+*.mov
+*.mkv
+*.webm
+!out/annotated.mp4
+!out/tracks.jsonl
