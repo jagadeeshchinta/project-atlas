@@ -1,0 +1,76 @@
+{
+  "id": "custom_split_corridor",
+  "name": "Level 1 Custom — Staggered Tall Pillar & Rotated Low Barrier",
+  "level": 1,
+  "description": "Custom multi-obstacle layout with shifted stations, a rotated module, a tall cylinder blocking the outer A-to-center lane, and a low rotated barrier blocking the inner center-to-B corridor.",
+  "workspace": {
+    "xMin": -0.75,
+    "xMax": 0.85,
+    "yMin": -0.80,
+    "yMax": 0.80,
+    "zMin": 0.0,
+    "zMax": 1.15
+  },
+  "initialJoints": [0, 0, 0, 0, 1.5707963267948966, 0],
+  "platforms": [
+    {
+      "id": "source_station",
+      "label": "Source Station A (Shifted)",
+      "role": "source",
+      "position": [0.42, -0.38, 0.02],
+      "size": [0.18, 0.18, 0.04],
+      "yaw": 0
+    },
+    {
+      "id": "destination_station",
+      "label": "Processing Station B (Shifted)",
+      "role": "destination",
+      "position": [0.48, 0.36, 0.02],
+      "size": [0.18, 0.18, 0.04],
+      "yaw": 0
+    }
+  ],
+  "objects": [
+    {
+      "id": "EM-01",
+      "name": "Energy Module 01",
+      "position": [0.42, -0.38, 0.08],
+      "yaw": 0.65,
+      "size": [0.07, 0.07, 0.08]
+    }
+  ],
+  "destination": {
+    "id": "destination_station",
+    "targetObjectId": "EM-01",
+    "position": [0.48, 0.36, 0.08],
+    "surfaceZ": 0.04,
+    "tolerance": 0.025,
+    "zTolerance": 0.012,
+    "yawTolerance": null
+  },
+  "obstacles": [
+    {
+      "id": "tall_approach_pillar",
+      "type": "cylinder",
+      "position": [0.48, -0.14, 0.43],
+      "radius": 0.065,
+      "height": 0.86
+    },
+    {
+      "id": "low_angled_barrier",
+      "type": "box",
+      "position": [0.34, 0.12, 0.20],
+      "size": [0.24, 0.09, 0.40],
+      "yaw": -0.30
+    }
+  ],
+  "sensorNoise": {
+    "enabled": false,
+    "maxPositionError": 0,
+    "maxYawError": 0
+  },
+  "faultInjection": {
+    "enabled": false,
+    "gripperSlipAttempts": 0
+  }
+}
