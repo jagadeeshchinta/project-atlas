@@ -173,6 +173,13 @@ def generate_single_via_candidates(
     return candidates
 
 
+# Direct routes above this joint travel (rad) are compared against Stage 2 via-points
+# so a ~180 deg shoulder-back flip does not beat a short mid-corridor via route.
+DIRECT_FLIP_THRESHOLD_RAD = 4.0
+# Extra joint-equivalent cost added per additional move command (0.15s overhead).
+VIA_COMMAND_PENALTY_RAD = 0.35
+
+
 def plan_transit_route(
     client: Any,
     start_pos: List[float],
@@ -196,17 +203,27 @@ def plan_transit_route(
 
     margins = (PREFERRED_SAFETY_MARGIN, 0.0)
     for margin in margins:
-        # Stage 1: direct swept move from start to goal.
+        # Stage 1: find the shortest direct swept move from start to goal.
+        best_direct_cost: Optional[float] = None
+        best_direct_q: Optional[List[float]] = None
         for goal_q in _solve_ik_candidates(client, goal_pos, goal_yaw, start_joints):
             if _is_segment_clear(client, start_joints, goal_q, safety_margin=margin):
-                return True, [goal_q], [goal_pos], "OK"
+                cost = _joint_l1_distance(start_joints, goal_q)
+                if best_direct_cost is None or cost < best_direct_cost:
+                    best_direct_cost = cost
+                    best_direct_q = goal_q
+
+        if best_direct_q is not None and best_direct_cost is not None and best_direct_cost <= DIRECT_FLIP_THRESHOLD_RAD:
+            return True, [best_direct_q], [goal_pos], "OK"
 
         # Stage 2: shortest collision-free single via-point route around/over obstacles.
         via_candidates = generate_single_via_candidates(
             start_pos, goal_pos, obstacles, workspace, carried_size=carried_size
         )
-        best_cost: Optional[float] = None
-        best_route: Optional[Tuple[List[List[float]], List[List[float]]]] = None
+        best_cost: Optional[float] = best_direct_cost
+        best_route: Optional[Tuple[List[List[float]], List[List[float]]]] = (
+            ([best_direct_q], [goal_pos]) if best_direct_q is not None else None
+        )
 
         for via_pos in via_candidates:
             for via_q in _solve_ik_candidates(client, via_pos, goal_yaw, start_joints):
@@ -215,7 +232,11 @@ def plan_transit_route(
                 for goal_q in _solve_ik_candidates(client, goal_pos, goal_yaw, via_q):
                     if not _is_segment_clear(client, via_q, goal_q, safety_margin=margin):
                         continue
-                    cost = _joint_l1_distance(start_joints, via_q) + _joint_l1_distance(via_q, goal_q)
+                    cost = (
+                        _joint_l1_distance(start_joints, via_q)
+                        + _joint_l1_distance(via_q, goal_q)
+                        + VIA_COMMAND_PENALTY_RAD
+                    )
                     if best_cost is None or cost < best_cost:
                         best_cost = cost
                         best_route = ([via_q, goal_q], [via_pos, goal_pos])

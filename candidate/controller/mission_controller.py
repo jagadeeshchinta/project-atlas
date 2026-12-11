@@ -37,9 +37,9 @@ from strategies.sensing import (  # noqa: E402
 APPROACH_CLEARANCE_Z = 0.14
 # Release clearance above destination module center (10 mm -> safely > 0 and <= 45 mm limit).
 RELEASE_CLEARANCE_Z = 0.010
-# Motion speeds strictly <= 1.0 to avoid SPEED_LIMIT_EXCEEDED.
-TRANSIT_SPEED_SCALE = 0.8
-LINEAR_SPEED_SCALE = 0.5
+# Motion speeds at documented maximum (1.0); REC-02's 0.80 cap was debunked against source.
+TRANSIT_SPEED_SCALE = 1.0
+LINEAR_SPEED_SCALE = 1.0
 # Number of unheld object pose readings averaged to mitigate sensor noise.
 POSE_AVG_SAMPLES = 5
 # Maximum grasp attempts when recovering from GRIPPER_SLIP_FAULT.
@@ -96,7 +96,10 @@ def _realign_to_pose(
         return False, msg_tcp
 
     cur_pos = tcp["position"]
-    cur_yaw = float(tcp["orientation"]["euler"]["yaw"])
+    # Extract true top-down jaw yaw from rotationMatrix (R = rotZ(yaw) * diag(-1, 1, -1)),
+    # because ZYX euler["yaw"] shifts by pi when roll == pi.
+    rot = tcp["orientation"]["rotationMatrix"]
+    cur_yaw = math.atan2(-float(rot[1][0]), -float(rot[0][0]))
     # Wrap yaw difference into [-pi, pi].
     dyaw = abs((target_yaw - cur_yaw + math.pi) % (2 * math.pi) - math.pi)
     dxy = math.hypot(target_pos[0] - cur_pos[0], target_pos[1] - cur_pos[1])
@@ -261,20 +264,11 @@ def run_mission(client: AtlasClient) -> bool:
         return False
     planned_path.append(place_release)
 
-    # 8. Release: open gripper jaws cleanly onto Station B.
+    # 8. Release: open gripper jaws cleanly onto Station B (skip redundant post-release retract).
     open_res = client.open_gripper()
     if not open_res.get("ok"):
         print(f"[mission] Release failed ({open_res.get('code')}): {open_res.get('message')}")
         return False
-
-    # 9. Retract: lift vertically away from the placed module.
-    ok_ret, msg_ret = move_linear_checked(
-        client, place_approach, yaw=dest_yaw, speed_scale=LINEAR_SPEED_SCALE
-    )
-    if not ok_ret:
-        print(f"[mission] Retract failed: {msg_ret}")
-        return False
-    planned_path.append(place_approach)
 
     path_res = client.set_planned_path(planned_path)
     if not path_res.get("ok"):
